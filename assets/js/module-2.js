@@ -6,6 +6,10 @@ var BL = window.BL;
 
 BL.clamp=function(v,a,b){return v<a?a:(v>b?b:v);};
 BL.lerp=function(a,b,t){return a+(b-a)*t;};
+/* wygładzanie niezależne od FPS: rate = szybkość dochodzenia (1/s) */
+BL.damp=function(a,b,rate,dt){return a+(b-a)*(1-Math.exp(-rate*dt));};
+BL.angleDelta=function(a,b){var d=(b-a)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;return d;};
+BL.dampAngle=function(a,b,rate,dt){return a+BL.angleDelta(a,b)*(1-Math.exp(-rate*dt));};
 BL.rand=function(a,b){return a+Math.random()*(b-a);};
 BL.irand=function(a,b){return Math.floor(BL.rand(a,b+1));};
 BL.pick=function(arr,rng){var r=rng?rng():Math.random();return arr[Math.floor(r*arr.length)%arr.length];};
@@ -34,7 +38,7 @@ BL.ELEMENTS={
 BL.G={
   started:false, paused:false, panelOpen:false, dead:false,
   time:0, cls:"commando",
-  player:{pos:null,yaw:0,pitch:0,velY:0,onGround:true,hp:120,maxHp:120,shield:60,maxShield:60,shieldDelay:0,
+  player:{pos:null,yaw:0,pitch:0,targetYaw:0,targetPitch:0,velX:0,velZ:0,velY:0,onGround:true,hp:120,maxHp:120,shield:60,maxShield:60,shieldDelay:0,
     level:1,xp:0,xpNext:100,money:250,eridium:0,grenades:3,skillCd:0,skillActive:0,speed:7.2,regen:0},
   ammo:{pistol:120,smg:240,ar:240,shotgun:40,sniper:24,launcher:8},
   weapons:[null,null,null,null], slot:0, backpack:[],

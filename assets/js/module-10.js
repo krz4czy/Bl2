@@ -81,6 +81,7 @@ BL.applySave=function(data){
   P.shield=BL.clamp(num(sp.shield,P.maxShield),0,P.maxShield);
   P.pos.set(BL.clamp(num(sp.x,0),-118,118),1.7,BL.clamp(num(sp.z,16),-138,84));
   P.yaw=num(sp.yaw,0);P.pitch=BL.clamp(num(sp.pitch,0),-1.45,1.45);
+  if(BL.syncLook)BL.syncLook();
   if(data.ammo)Object.keys(G.ammo).forEach(function(k){
     if(data.ammo[k]!=null)G.ammo[k]=Math.max(0,Math.round(num(data.ammo[k],G.ammo[k])));
   });
@@ -94,7 +95,7 @@ BL.applySave=function(data){
   if(data.counters)Object.keys(G.counters).forEach(function(k){
     if(data.counters[k]!=null)G.counters[k]=Math.max(0,Math.round(num(data.counters[k],0)));
   });
-  /* misje: kampania + ewentualne zlecenie sandboxowe */
+  /* misje: kampania + ewentualne zlecenie */
   if(data.bounty&&BL.restoreBountyMission)BL.restoreBountyMission(data.bounty);
   G.missionIdx=BL.clamp(Math.round(num(data.missionIdx,0)),0,Math.max(0,BL.MISSIONS.length-1));
   var m=BL.MISSIONS[G.missionIdx];
@@ -103,7 +104,7 @@ BL.applySave=function(data){
   (data.chestsOpened||[]).forEach(function(i){
     var c=G.chests[i];if(!c)return;
     c.opened=true;
-    if(c.lid){c.lid.rotation.x=-1.15;c.lid.position.z=-0.55;c.lid.position.y=1.25;}
+    if(c.lid){c.openT=1;c.lid.rotation.x=-1.15;c.lid.position.z=-0.55;c.lid.position.y=1.25;}
   });
   (data.crystalsTaken||[]).forEach(function(id){
     var c=(BL.crystals||[]).filter(function(x){return x.id===id;})[0];
@@ -129,7 +130,7 @@ BL.refreshSaveUI=function(){
   var d=BL.peekSave();
   if(d){
     var mission=(BL.MISSIONS[d.missionIdx]&&BL.MISSIONS[d.missionIdx].name)||
-      (d.bounty&&d.bounty.name)||"SANDBOX";
+      (d.bounty&&d.bounty.name)||"ZLECENIA";
     var when=new Date(d.savedAt||Date.now()).toLocaleString("pl-PL",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"});
     info.innerHTML="💾 <b>ZAPIS:</b> "+(CLS_NAMES[d.cls]||"VAULT HUNTER")+
       " • POZIOM "+d.player.level+" • $ "+BL.fmt(d.player.money)+" • ◆ "+d.player.eridium+

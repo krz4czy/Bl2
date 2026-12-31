@@ -43,7 +43,7 @@ function die(source){
 }
 BL.$("btnRespawn").addEventListener("click",function(){
   G.dead=false;P.hp=P.maxHp;P.shield=P.maxShield;
-  P.pos.set(0,1.7,16);P.yaw=0;P.pitch=0;
+  P.pos.set(0,1.7,16);P.yaw=0;P.pitch=0;if(BL.syncLook)BL.syncLook();
   BL.$("deathScreen").classList.add("hidden");
   BL.toast("ODRODZONY W PYŁOWIE");
   BL.updateHUD();
@@ -99,7 +99,7 @@ function killEnemy(e){
   var T=BL.ENEMY_TYPES[e.type];
   BL.dropLoot("money",pos,BL.irand(T.money[0],T.money[1])*Math.max(1,Math.round(e.level*0.7)));
   var luck=e.type==="boss"?0.5:e.type==="badass"?0.18:0.02;
-  if(Math.random()<(e.type==="boss"||e.type==="badass"?1:0.3))
+  if(Math.random()<(e.type==="boss"||e.type==="badass"?1:0.45))
     BL.dropLoot("weapon",pos,BL.generateWeapon({level:e.level,luck:luck}));
   if(Math.random()<0.3)BL.dropLoot(Math.random()<0.5?"ammo":"health",pos,null);
   if(e.type==="boss"){
@@ -239,6 +239,7 @@ BL.enemyShoot=function(e){
   var target=P.pos.clone();target.y-=0.15;
   target.x+=BL.rand(-0.7,0.7);target.z+=BL.rand(-0.7,0.7);
   var vel=target.sub(from).normalize().multiplyScalar(26);
+  e.aimKick=1;
   spawnProjectile({pos:from,vel:vel,kind:"bullet",dmg:e.dmg*BL.rand(0.8,1.25),element:"none",fromPlayer:false,life:3,color:0xff6a4a});
   BL.Audio.tone(240,0.09,"square",0.07,-120);
 };
@@ -292,7 +293,7 @@ function updateTurret(dt){
   var best=null,bd=1e12;
   G.enemies.forEach(function(e){var d=BL.dist2(turret.x,turret.z,e.x,e.z);if(d<bd){bd=d;best=e;}});
   if(best&&bd<40*40){
-    turret.group.rotation.y=Math.atan2(best.x-turret.x,best.z-turret.z);
+    turret.group.rotation.y=BL.dampAngle(turret.group.rotation.y,Math.atan2(best.x-turret.x,best.z-turret.z),9,dt);
     if(turret.cd<=0){
       turret.cd=0.16;
       var from=new THREE.Vector3(turret.x,0.95,turret.z);
@@ -310,6 +311,7 @@ function updateProjectiles(dt){
     if(pr.fuse>0)pr.fuse-=dt;
     pr.vel.y-=pr.gravity*dt;
     pr.mesh.position.addScaledVector(pr.vel,dt);
+    if(pr.kind==="grenade"){pr.mesh.rotation.x+=dt*9;pr.mesh.rotation.z+=dt*6;}
     if(pr.kind==="rocket"){
       pr.mesh.lookAt(pr.mesh.position.clone().add(pr.vel));
       BL.spawnParticles(pr.mesh.position.clone(),0xff9a1f,1,0.6,0.35,0.09,0);
@@ -366,8 +368,7 @@ BL.tryInteract=function(){
   if(t.kind==="npc")BL.openDialogue(t.npc);
   else if(t.kind==="vending")BL.openShop("AMMO-O-MAT");
   else if(t.kind==="chest"){
-    var c=t.chest;c.opened=true;G.counters.chests++;
-    c.lid.rotation.x=-1.15;c.lid.position.z=-0.55;c.lid.position.y=1.25;
+    var c=t.chest;c.opened=true;c.openT=0;G.counters.chests++;
     BL.Audio.quest();
     BL.lootFountain(new THREE.Vector3(c.x,0,c.z),P.level+(c.rare?1:0),c.rare?0.22:0.05,c.rare?8:5);
     BL.toast(c.rare?"RZADKA SKRZYNIA!":"SKRZYNIA OTWARTA!");
@@ -389,11 +390,35 @@ BL.tryInteract=function(){
     BL.updateHUD();
   }
 };
+function updateChests(dt){
+  G.chests.forEach(function(c){
+    if(!c.opened||c.openT==null||c.openT>=1)return;
+    c.openT=Math.min(1,c.openT+dt*1.5);
+    var t=c.openT,ease=1+2.2*Math.pow(t-1,3)+1.2*Math.pow(t-1,2); /* lekki overshoot */
+    c.lid.rotation.x=-1.15*ease;
+    c.lid.position.z=-0.1-0.45*ease;
+    c.lid.position.y=1.05+0.2*ease;
+  });
+}
 function updateLoots(dt){
   for(var i=G.loots.length-1;i>=0;i--){
     var l=G.loots[i];l.t+=dt;
-    l.group.position.y=l.baseY+Math.sin(l.t*3.2)*0.14;
-    l.group.rotation.y+=dt*1.6;
+    if(!l.settled){
+      l.vy-=13*dt;
+      l.group.position.x+=l.vx*dt;
+      l.group.position.z+=l.vz*dt;
+      l.group.position.y+=l.vy*dt;
+      if(l.group.position.y<=l.baseY&&l.vy<0){
+        l.group.position.y=l.baseY;
+        if(Math.abs(l.vy)>1.6){l.vy*=-0.42;l.vx*=0.55;l.vz*=0.55;}
+        else{l.settled=true;l.vy=0;}
+      }
+      l.group.rotation.y+=dt*l.spin;
+    }else{
+      l.group.position.y=l.baseY+Math.sin(l.t*3.2)*0.13;
+      l.group.rotation.y+=dt*1.5;
+    }
+    if(l.beam)l.beam.material.opacity=0.42+Math.sin(l.t*4.4)*0.16;
     if(l.kind==="weapon")continue;
     var d=Math.hypot(P.pos.x-l.group.position.x,P.pos.z-l.group.position.z);
     if(d<2.1&&!G.dead){
@@ -422,7 +447,7 @@ function updateCompass(){
   var heading=((-P.yaw)%(Math.PI*2)+Math.PI*2)%(Math.PI*2);
   var frac=heading/(Math.PI*2);
   var w=BL.$("compass").clientWidth;
-  strip.style.left=(w/2-frac*680-680)+"px";
+  strip.style.transform="translateX("+(w/2-frac*680-680)+"px)";
 }
 
 /* ---------- start ---------- */
@@ -516,7 +541,7 @@ checkRotate();
 var last=performance.now();
 function loop(now){
   requestAnimationFrame(loop);
-  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var dt=Math.min(0.066,(now-last)/1000);last=now;
   try{
     G.time+=dt;
     BL.animProps.forEach(function(a){a.fn(G.time,dt);});
@@ -527,6 +552,7 @@ function loop(now){
       updateTurret(dt);
       updateProjectiles(dt);
       updateLoots(dt);
+      updateChests(dt);
       scanInteract();
       // strzelanie
       G.fireCd-=dt;
@@ -556,6 +582,7 @@ function loop(now){
       BL.updateNPCs(dt);
     }
     BL.updateParticles(dt);
+    if(BL.updateSun)BL.updateSun();
     BL.updateMarker(G.time);
     BL.renderer.render(BL.scene,BL.camera);
   }catch(err){

@@ -1,4 +1,4 @@
-/* PANDORIUM — HUD, panele: plecak, generator sandbox, sklep, dialogi */
+/* PANDORIUM — HUD, panele: plecak, sklep, dialogi. Broń losuje gra (drop/skrzynie/sklep), gracz jej nie wytwarza. */
 (function(){
 "use strict";var BL=window.BL;
 var toastTimer=null,subTimer=null;
@@ -158,7 +158,7 @@ BL.openInventory=function(){
       list.appendChild(b);
     });
     left.appendChild(BL.el("h4","sec","PLECAK ("+BL.G.backpack.length+")"));
-    if(!BL.G.backpack.length)left.appendChild(BL.el("p",null,"<small>Pusto. Zabijaj, otwieraj skrzynie, generuj w sandboxie (G).</small>"));
+    if(!BL.G.backpack.length)left.appendChild(BL.el("p",null,"<small>Pusto. Broń wypada z wrogów i skrzyń, kupisz ją też u Marcela.</small>"));
     BL.G.backpack.forEach(function(w,i){
       var b=BL.el("button","invItem",
         '<span class="grow"><b style="color:'+BL.RARITY[w.rarity].color+'">'+w.name+"</b>"+
@@ -167,78 +167,8 @@ BL.openInventory=function(){
       list.appendChild(b);
     });
     var row2=BL.el("div","btnRow");body.appendChild(row2);
-    row2.appendChild(btn("⚙ GENERATOR BRONI","purple",function(){BL.openGenerator();}));
     row2.appendChild(btn("▶ WRÓĆ DO GRY","green",function(){BL.closePanel();}));
     renderDetail();
-  });
-};
-
-/* ---------- SANDBOX: generator broni ---------- */
-BL.openGenerator=function(){
-  BL.openPanel("⚙ SANDBOX — GENERATOR BRONI",function(body){
-    body.appendChild(BL.el("p",null,"<small style='color:#cfc8ff'>Miliony kombinacji: producent × typ × rzadkość × żywioł × części × seed. Ustaw parametry albo losuj wszystko. Wygenerowaną broń możesz wyposażyć, wrzucić do plecaka albo wyrzucić na ziemię jako fontannę łupów.</small>"));
-    var grid=BL.el("div","panelGrid");body.appendChild(grid);
-    var left=BL.el("div"),right=BL.el("div");grid.appendChild(left);grid.appendChild(right);
-    function selectField(label,options,value){
-      left.appendChild(BL.el("label","f",label));
-      var s=document.createElement("select");
-      options.forEach(function(o){var op=document.createElement("option");op.value=o[0];op.textContent=o[1];s.appendChild(op);});
-      s.value=value;left.appendChild(s);return s;
-    }
-    var typeSel=selectField("TYP BRONI",[["","🎲 Losowy"]].concat(Object.keys(BL.WTYPES).map(function(k){return[k,BL.WTYPES[k].name];})),"");
-    var manSel=selectField("PRODUCENT",[["","🎲 Losowy"]].concat(Object.keys(BL.MANUFACTURERS).map(function(k){return[k,BL.MANUFACTURERS[k].name+" — "+BL.MANUFACTURERS[k].desc];})),"");
-    var rarSel=selectField("RZADKOŚĆ",[["","🎲 Losowa (jak drop)"]].concat(Object.keys(BL.RARITY).map(function(k){return[k,BL.RARITY[k].name];})),"legendary");
-    var eleSel=selectField("ŻYWIOŁ",[["","🎲 Losowy"],["none","Brak"]].concat(Object.keys(BL.ELEMENTS).filter(function(k){return k!=="none";}).map(function(k){return[k,BL.ELEMENTS[k].icon+" "+BL.ELEMENTS[k].name];})),"");
-    left.appendChild(BL.el("label","f","POZIOM BRONI: <span id='genLvlVal'>"+BL.G.player.level+"</span>"));
-    var lvl=document.createElement("input");lvl.type="range";lvl.min=1;lvl.max=30;lvl.value=BL.G.player.level;left.appendChild(lvl);
-    lvl.addEventListener("input",function(){BL.$("genLvlVal").textContent=lvl.value;});
-    left.appendChild(BL.el("label","f","SEED (puste = losowy; ten sam seed = ta sama broń)"));
-    var seedIn=document.createElement("input");seedIn.type="number";seedIn.placeholder="np. 2137";left.appendChild(seedIn);
-
-    var current=null;
-    var cardBox=BL.el("div");right.appendChild(cardBox);
-    var actions=BL.el("div","btnRow");right.appendChild(actions);
-    function generate(){
-      var opts={level:parseInt(lvl.value,10)};
-      if(typeSel.value)opts.type=typeSel.value;
-      if(manSel.value)opts.manufacturer=manSel.value;
-      if(rarSel.value)opts.rarity=rarSel.value;
-      if(eleSel.value)opts.element=eleSel.value;
-      if(seedIn.value)opts.seed=parseInt(seedIn.value,10);
-      current=BL.generateWeapon(opts);
-      cardBox.innerHTML=BL.weaponCardHTML(current,BL.weapon());
-      BL.Audio.pickup();
-      renderActions();
-    }
-    function renderActions(){
-      actions.innerHTML="";
-      actions.appendChild(btn("🎲 GENERUJ","purple",generate));
-      actions.appendChild(btn("⚔ WYPOSAŻ","green",function(){
-        if(!current)return;BL.equipWeapon(current,null);BL.toast("WYPOSAŻONO: "+current.name);BL.closePanel();
-      }));
-      actions.appendChild(btn("🎒 DO PLECAKA","",function(){
-        if(!current)return;BL.G.backpack.push(current);BL.Audio.cash();BL.toast("W plecaku: "+current.name);generate();
-      }));
-      actions.appendChild(btn("💥 FONTANNA ŁUPÓW (5 szt.)","red",function(){
-        BL.closePanel();
-        var pp=BL.G.player.pos;
-        var fwd=new THREE.Vector3(-Math.sin(BL.G.player.yaw),0,-Math.cos(BL.G.player.yaw));
-        var pos=pp.clone().addScaledVector(fwd,4);
-        for(var i=0;i<5;i++){
-          var opts={level:parseInt(lvl.value,10),luck:0.06};
-          if(typeSel.value)opts.type=typeSel.value;
-          if(manSel.value)opts.manufacturer=manSel.value;
-          if(rarSel.value)opts.rarity=rarSel.value;
-          if(eleSel.value)opts.element=eleSel.value;
-          BL.dropLoot("weapon",new THREE.Vector3(pos.x+BL.rand(-2,2),0,pos.z+BL.rand(-2,2)),BL.generateWeapon(opts));
-        }
-        BL.Audio.explosion();BL.toast("FONTANNA ŁUPÓW!");
-      }));
-    }
-    var row=BL.el("div","btnRow");left.appendChild(row);
-    row.appendChild(btn("🎲 GENERUJ BROŃ","purple",generate));
-    row.appendChild(btn("▶ WRÓĆ DO GRY","green",function(){BL.closePanel();}));
-    generate();
   });
 };
 
@@ -318,7 +248,7 @@ BL.openDialogue=function(npc){
       if(P.money<30){BL.toast("ZA MAŁO KASY!");return;}
       P.money-=30;P.hp=P.maxHp;P.shield=P.maxShield;BL.Audio.pickup();BL.toast("RUBY: Na zdrowie, skarbie!");BL.closePanel();
     }));
-    if(npc.id==="clank")row.appendChild(btn("⚙ GENERATOR BRONI","purple",function(){BL.openGenerator();}));
+    if(npc.id==="clank")row.appendChild(btn("🎒 PLECAK","",function(){BL.openInventory();}));
     if(npc.id==="hunter")row.appendChild(btn("🎒 PLECAK","",function(){BL.openInventory();}));
     row.appendChild(btn("▶ DO ZOBACZENIA","green",function(){BL.closePanel();}));
   });
@@ -329,13 +259,12 @@ BL.openPause=function(){
   BL.openPanel("☰ PANDORIUM",function(body){
     body.appendChild(BL.el("div","npcLine",
       "<b>Sterowanie iPhone:</b> joystick = ruch (pełne wychylenie = sprint), przeciągaj ekran = kamera, OGIEŃ/ADS/SKOK/E/R/⇄/GRANAT/SKILL po prawej.<br><br>"+
-      "<b>Komputer:</b> WASD, mysz, LPM ogień, PPM ADS, Shift sprint, Spacja skok, R przeładowanie, E interakcja, Q granat, F umiejętność, 1–4 broń, I plecak, G generator, Esc pauza.<br><br>"+
-      "<b>Cel:</b> wykonuj misje (żółty diament), zbieraj łupy i eridium, kupuj u Marcela, generuj bronie w sandboxie i zabij Gryzaka.<br><br>"+
+      "<b>Komputer:</b> WASD, mysz, LPM ogień, PPM ADS, Shift sprint, Spacja skok, R przeładowanie, E interakcja, Q granat, F umiejętność, 1–4 broń, I plecak, Esc pauza.<br><br>"+
+      "<b>Cel:</b> wykonuj misje (żółty diament), zbieraj łupy i eridium, kupuj u Marcela i zabij Gryzaka. Nowa broń wypada z wrogów i skrzyń — każda jest losowana przez grę.<br><br>"+
       "<b>💾 Zapis:</b> postęp (poziom, kasa, broń, plecak, misje) zapisuje się automatycznie co kilka sekund na tym urządzeniu. Po zamknięciu gry użyj KONTYNUUJ na ekranie startowym."));
     var row=BL.el("div","btnRow");body.appendChild(row);
     row.appendChild(btn("▶ GRAJ DALEJ","green",function(){BL.closePanel();}));
     row.appendChild(btn("🎒 PLECAK","",function(){BL.openInventory();}));
-    row.appendChild(btn("⚙ GENERATOR","purple",function(){BL.openGenerator();}));
     row.appendChild(btn("💾 ZAPISZ TERAZ","",function(){
       if(BL.saveGame&&BL.saveGame())BL.toast("💾 ZAPISANO!");
       else BL.toast("NIE UDAŁO SIĘ ZAPISAĆ");

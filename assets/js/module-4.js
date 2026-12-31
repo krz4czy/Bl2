@@ -1,4 +1,4 @@
-/* PANDORIUM — sandboxowy generator broni: producenci × części × rzadkość × żywioł */
+/* PANDORIUM — proceduralne losowanie broni przez grę (drop, skrzynie, sklep, nagrody): producenci × części × rzadkość × żywioł */
 (function(){
 "use strict";var BL=window.BL;
 

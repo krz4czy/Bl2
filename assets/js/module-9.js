@@ -2,12 +2,19 @@
 (function(){
 "use strict";var BL=window.BL;
 var viewmodel=null,muzzle=null,bobT=0,lookTouchId=null,lastLX=0,lastLY=0,joyId=null;
+var coyoteT=0,jumpBufferT=0,landDip=0,landDipV=0,lean=0,swayX=0,swayY=0,prevYaw=0,prevPitch=0;
 BL.viewmodelGroup=null;
+/* po teleportacji / wczytaniu zapisu kamera ma od razu patrzeć tam, gdzie trzeba */
+BL.syncLook=function(){
+  var P=BL.G.player;
+  P.targetYaw=P.yaw;P.targetPitch=P.pitch;prevYaw=P.yaw;prevPitch=P.pitch;
+  P.velX=0;P.velZ=0;landDip=0;landDipV=0;lean=0;swayX=0;swayY=0;
+};
 
 BL.initPlayer=function(){
   var P=BL.G.player;
   P.pos=new THREE.Vector3(0,1.7,16);
-  P.yaw=0;P.pitch=-0.03;
+  P.yaw=0;P.pitch=-0.03;BL.syncLook();
   BL.viewmodelGroup=new THREE.Group();
   BL.camera.add(BL.viewmodelGroup);
   BL.scene.add(BL.camera);
@@ -57,10 +64,9 @@ function bindControls(){
     if(e.code==="KeyQ")BL.throwGrenade();
     if(e.code==="KeyF")BL.useSkill();
     if(e.code==="KeyI"){BL.G.panelOpen?BL.closePanel():BL.openInventory();}
-    if(e.code==="KeyG"){BL.G.panelOpen?BL.closePanel():BL.openGenerator();}
     if(e.code==="Escape"){BL.G.panelOpen?BL.closePanel():BL.openPause();}
     if(e.code.indexOf("Digit")===0){var n=parseInt(e.code.slice(5),10);if(n>=1&&n<=4)BL.switchWeapon(n-1);}
-    if(e.code==="Space")e.preventDefault();
+    if(e.code==="Space"){e.preventDefault();if(!e.repeat)BL.jump();}
   });
   window.addEventListener("keyup",function(e){BL.G.keys[e.code]=false;});
   // mysz / pointer lock
@@ -71,8 +77,8 @@ function bindControls(){
   });
   document.addEventListener("mousemove",function(e){
     if(document.pointerLockElement===canvas&&!BL.G.paused){
-      BL.G.player.yaw-=e.movementX*0.0021;
-      BL.G.player.pitch=BL.clamp(BL.G.player.pitch-e.movementY*0.0021,-1.45,1.45);
+      BL.G.player.targetYaw-=e.movementX*0.0021;
+      BL.G.player.targetPitch=BL.clamp(BL.G.player.targetPitch-e.movementY*0.0021,-1.45,1.45);
     }
   });
   canvas.addEventListener("mousedown",function(e){
@@ -103,8 +109,8 @@ function bindControls(){
     for(var i=0;i<e.changedTouches.length;i++){
       var t=e.changedTouches[i];
       if(t.identifier===lookTouchId&&!BL.G.paused){
-        BL.G.player.yaw-=(t.clientX-lastLX)*0.0042;
-        BL.G.player.pitch=BL.clamp(BL.G.player.pitch-(t.clientY-lastLY)*0.0042,-1.45,1.45);
+        BL.G.player.targetYaw-=(t.clientX-lastLX)*0.0042;
+        BL.G.player.targetPitch=BL.clamp(BL.G.player.targetPitch-(t.clientY-lastLY)*0.0042,-1.45,1.45);
         lastLX=t.clientX;lastLY=t.clientY;
       }
     }
@@ -124,9 +130,16 @@ function bindControls(){
     var dx=t.clientX-cx,dy=t.clientY-cy;
     var max=r.width/2-8,d=Math.hypot(dx,dy);
     if(d>max){dx=dx/d*max;dy=dy/d*max;}
+    joyKnob.style.transition="none";
     joyKnob.style.transform="translate(calc(-50% + "+dx+"px),calc(-50% + "+dy+"px))";
-    BL.G.joyX=dx/max;BL.G.joyY=dy/max;
-    BL.G.sprint=Math.hypot(BL.G.joyX,BL.G.joyY)>0.92;
+    /* martwa strefa + miękka krzywa: drobne wychylenie = powolny krok, nie szarpnięcie */
+    var nx=dx/max,ny=dy/max,mag=Math.hypot(nx,ny);
+    if(mag<0.12){BL.G.joyX=0;BL.G.joyY=0;}
+    else{
+      var scaled=Math.pow((mag-0.12)/0.88,1.35);
+      BL.G.joyX=nx/mag*scaled;BL.G.joyY=ny/mag*scaled;
+    }
+    BL.G.sprint=mag>0.94;
   }
   joyBase.addEventListener("touchstart",function(e){
     var t=e.changedTouches[0];joyId=t.identifier;joyMove(t);e.preventDefault();e.stopPropagation();
@@ -138,6 +151,7 @@ function bindControls(){
   function joyEnd(e){
     for(var i=0;i<e.changedTouches.length;i++)if(e.changedTouches[i].identifier===joyId){
       joyId=null;BL.G.joyX=0;BL.G.joyY=0;BL.G.sprint=false;
+      joyKnob.style.transition="transform .18s ease-out";
       joyKnob.style.transform="translate(-50%,-50%)";
     }
   }
@@ -161,18 +175,24 @@ function bindControls(){
   hold("btnGrenade",function(){BL.throwGrenade();});
   hold("btnSkill",function(){BL.useSkill();});
   BL.$("btnInv").addEventListener("click",function(){BL.openInventory();});
-  BL.$("btnGen").addEventListener("click",function(){BL.openGenerator();});
   BL.$("btnPause").addEventListener("click",function(){BL.openPause();});
   BL.$("panelClose").addEventListener("click",function(){BL.closePanel();});
   BL.$("interactPrompt").addEventListener("click",function(){BL.tryInteract();});
 }
 BL.jump=function(){
-  var P=BL.G.player;
-  if(P.onGround&&!BL.G.paused){P.velY=7.6;P.onGround=false;}
+  if(BL.G.paused||BL.G.dead)return;
+  jumpBufferT=0.14; /* skok wciśnięty tuż przed lądowaniem też zadziała */
 };
 
 BL.updatePlayer=function(dt){
   var P=BL.G.player,G=BL.G;
+  /* --- kamera dogania cel: koniec szarpania za palcem/myszą --- */
+  P.yaw=BL.dampAngle(P.yaw,P.targetYaw,30,dt);
+  P.pitch=BL.damp(P.pitch,P.targetPitch,30,dt);
+  var lookVelX=dt>0?BL.angleDelta(prevYaw,P.yaw)/dt:0;
+  var lookVelY=dt>0?(P.pitch-prevPitch)/dt:0;
+  prevYaw=P.yaw;prevPitch=P.pitch;
+
   var fwd=0,str=0;
   if(G.keys["KeyW"]||G.keys["ArrowUp"])fwd+=1;
   if(G.keys["KeyS"]||G.keys["ArrowDown"])fwd-=1;
@@ -184,43 +204,82 @@ BL.updatePlayer=function(dt){
   var sprint=(G.keys["ShiftLeft"]||G.keys["ShiftRight"]||G.sprint)&&fwd>0.3&&!G.ads;
   var speed=P.speed*(sprint?1.55:1)*(G.ads?0.55:1)*(P.skillActive>0&&G.cls==="gunzerker"?1.15:1);
   var sin=Math.sin(P.yaw),cos=Math.cos(P.yaw);
-  var vx=(-sin*fwd+cos*str)*speed;
-  var vz=(-cos*fwd-sin*str)*speed;
-  P.pos.x+=vx*dt;P.pos.z+=vz*dt;
-  // kolizje
+  var wantX=(-sin*fwd+cos*str)*speed;
+  var wantZ=(-cos*fwd-sin*str)*speed;
+  /* przyspieszenie/hamowanie zamiast ruchu 0/1; w powietrzu pęd zostaje */
+  var accel=P.onGround?(len>0.05?11:13):2.6;
+  P.velX=BL.damp(P.velX,wantX,accel,dt);
+  P.velZ=BL.damp(P.velZ,wantZ,accel,dt);
+  if(P.onGround&&len<0.05&&Math.hypot(P.velX,P.velZ)<0.04){P.velX=0;P.velZ=0;}
+  P.pos.x+=P.velX*dt;P.pos.z+=P.velZ*dt;
+  // kolizje: wypchnij i zetnij składową prędkości w przeszkodę -> ślizg wzdłuż ściany
   for(var i=0;i<G.colliders.length;i++){
     var c=G.colliders[i],dx=P.pos.x-c.x,dz=P.pos.z-c.z,d=Math.hypot(dx,dz),min=c.r+0.55;
-    if(d>0.001&&d<min){P.pos.x=c.x+dx/d*min;P.pos.z=c.z+dz/d*min;}
+    if(d>0.001&&d<min){
+      var nx=dx/d,nz=dz/d;
+      P.pos.x=c.x+nx*min;P.pos.z=c.z+nz*min;
+      var into=P.velX*nx+P.velZ*nz;
+      if(into<0){P.velX-=into*nx;P.velZ-=into*nz;}
+    }
   }
-  P.pos.x=BL.clamp(P.pos.x,-118,118);P.pos.z=BL.clamp(P.pos.z,-138,84);
-  // grawitacja / skok
-  if(G.keys["Space"])BL.jump();
+  if(P.pos.x<-118||P.pos.x>118){P.pos.x=BL.clamp(P.pos.x,-118,118);P.velX=0;}
+  if(P.pos.z<-138||P.pos.z>84){P.pos.z=BL.clamp(P.pos.z,-138,84);P.velZ=0;}
+
+  /* --- skok: coyote time + bufor + miękkie lądowanie --- */
+  coyoteT=P.onGround?0.12:Math.max(0,coyoteT-dt);
+  jumpBufferT=Math.max(0,jumpBufferT-dt);
+  if(jumpBufferT>0&&(P.onGround||coyoteT>0)){
+    P.velY=7.6;P.onGround=false;coyoteT=0;jumpBufferT=0;
+  }
+  var wasGround=P.onGround,fallV=P.velY;
   P.velY-=21*dt;
   var groundY=1.7;
   P.pos.y+=P.velY*dt;
-  if(P.pos.y<=groundY){P.pos.y=groundY;P.velY=0;P.onGround=true;}
-  // kamera + bob + recoil + shake
-  var moving=len>0.12&&P.onGround;
-  bobT+=dt*(moving?(sprint?11:8):2);
-  var bobY=moving?Math.sin(bobT)*0.045:Math.sin(bobT)*0.008;
-  G.shake=Math.max(0,G.shake-dt*2.6);
-  var shX=BL.rand(-1,1)*G.shake*0.035,shY=BL.rand(-1,1)*G.shake*0.035;
-  BL.camera.position.set(P.pos.x,P.pos.y+bobY,P.pos.z);
+  if(P.pos.y<=groundY){
+    P.pos.y=groundY;
+    if(!wasGround&&fallV<-3)landDipV+=Math.min(2.6,-fallV*0.22);
+    P.velY=0;P.onGround=true;
+  }else P.onGround=false;
+  /* sprężyna lądowania */
+  landDipV+=(-landDip*90-landDipV*11)*dt;
+  landDip+=landDipV*dt;
+
+  /* --- kamera: bob od faktycznej prędkości, przechył, oddech --- */
+  var actualSpeed=Math.hypot(P.velX,P.velZ);
+  var moving=actualSpeed>0.35&&P.onGround;
+  if(moving)bobT+=dt*(2.4+actualSpeed*1.28);
+  else bobT+=dt*1.6;
+  var bobAmp=moving?Math.min(0.05,0.014+actualSpeed*0.0035)*(G.ads?0.35:1):0.006;
+  var bobY=Math.sin(bobT*2)*bobAmp;
+  var bobX=moving?Math.sin(bobT)*bobAmp*0.55:0;
+  lean=BL.damp(lean,BL.clamp(-str*0.016+lookVelX*0.0035,-0.035,0.035),7,dt);
+  G.shake*=Math.exp(-3.2*dt);if(G.shake<0.002)G.shake=0;
+  var shX=BL.rand(-1,1)*G.shake*0.03,shY=BL.rand(-1,1)*G.shake*0.03;
+  BL.camera.position.set(P.pos.x+bobX*cos,P.pos.y+bobY-landDip*0.09,P.pos.z-bobX*sin);
   BL.camera.rotation.order="YXZ";
   BL.camera.rotation.y=P.yaw+shX;
   BL.camera.rotation.x=P.pitch+G.recoil+shY;
-  BL.camera.rotation.z=moving?Math.sin(bobT*0.5)*0.006:0;
-  G.recoil=BL.lerp(G.recoil,0,dt*9);
+  BL.camera.rotation.z=lean+(moving?Math.sin(bobT)*0.004:0);
+  G.recoil=BL.damp(G.recoil,0,9,dt);
   var targetFov=G.ads?52:(sprint&&moving?82:74);
-  if(Math.abs(BL.camera.fov-targetFov)>0.1){BL.camera.fov=BL.lerp(BL.camera.fov,targetFov,dt*10);BL.camera.updateProjectionMatrix();}
-  // viewmodel: ADS / reload / bob
+  if(Math.abs(BL.camera.fov-targetFov)>0.05){
+    BL.camera.fov=BL.damp(BL.camera.fov,targetFov,8,dt);
+    BL.camera.updateProjectionMatrix();
+  }
+  /* --- broń: sway za kamerą, bob, ADS, przeładowanie --- */
+  swayX=BL.damp(swayX,BL.clamp(lookVelX*0.016,-0.09,0.09),10,dt);
+  swayY=BL.damp(swayY,BL.clamp(-lookVelY*0.012,-0.07,0.07),10,dt);
   if(viewmodel){
     var tx=G.ads?0:(BL.camera.aspect<1?0.16:0.32),ty=G.ads?-0.26:-0.35,tz=G.ads?-0.62:-0.85;
-    if(G.reloadT>0){ty-=0.16;viewmodel.rotation.x=BL.lerp(viewmodel.rotation.x,-0.9,dt*10);}
-    else viewmodel.rotation.x=BL.lerp(viewmodel.rotation.x,0,dt*10);
-    viewmodel.position.x=BL.lerp(viewmodel.position.x,tx,dt*12);
-    viewmodel.position.y=BL.lerp(viewmodel.position.y,ty+(moving?Math.sin(bobT)*0.016:0),dt*12);
-    viewmodel.position.z=BL.lerp(viewmodel.position.z,tz+G.recoil*1.4,dt*14);
+    var vmBobX=moving?Math.sin(bobT)*0.014*(G.ads?0.3:1):0;
+    var vmBobY=moving?Math.abs(Math.cos(bobT))*0.016*(G.ads?0.3:1):Math.sin(bobT)*0.004;
+    viewmodel.position.x=BL.damp(viewmodel.position.x,tx+vmBobX+swayX*(G.ads?0.25:1),13,dt);
+    viewmodel.position.y=BL.damp(viewmodel.position.y,ty-vmBobY+swayY*(G.ads?0.25:1)-landDip*0.05,13,dt);
+    viewmodel.position.z=BL.damp(viewmodel.position.z,tz+G.recoil*1.4,15,dt);
+    var targetRx=G.reloadT>0?-0.9:BL.clamp(lookVelY*0.02,-0.08,0.08);
+    viewmodel.rotation.x=BL.damp(viewmodel.rotation.x,targetRx,G.reloadT>0?10:12,dt);
+    viewmodel.rotation.y=Math.PI/2+swayX*0.9;
+    viewmodel.rotation.z=0.02+lean*1.6+(moving?Math.sin(bobT)*0.012:0);
   }
   // tarcza / regeneracja
   P.shieldDelay-=dt;

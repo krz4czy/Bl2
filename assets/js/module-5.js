@@ -1,7 +1,7 @@
 /* PANDORIUM — świat: cel-shading, czarne kontury, pustynia, hub, obóz bandytów */
 (function(){
 "use strict";var BL=window.BL;
-var scene,camera,renderer,toonGrad;
+var scene,camera,renderer,toonGrad,sunLight;
 BL.scene=null;BL.camera=null;BL.renderer=null;
 BL.animProps=[]; // {obj,fn(t)}
 
@@ -74,7 +74,8 @@ BL.addCollider=function(x,z,r){BL.G.colliders.push({x:x,z:z,r:r});};
 BL.initWorld=function(){
   var canvas=BL.$("game");
   renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true,powerPreference:"high-performance"});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  /* DPR 2 + cienie 2048 na iPhonie = czkawka; 1.5 wygląda tak samo, a trzyma płynność */
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,window.innerWidth<900?1.5:1.75));
   renderer.setSize(window.innerWidth,window.innerHeight);
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
   renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -88,6 +89,7 @@ BL.initWorld=function(){
 
   window.addEventListener("resize",function(){
     camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,window.innerWidth<900?1.5:1.75));
     renderer.setSize(window.innerWidth,window.innerHeight);
   });
 
@@ -121,11 +123,11 @@ BL.initWorld=function(){
   pring.position.copy(planet.position);pring.rotation.x=1.25;scene.add(pring);
 
   var hemi=new THREE.HemisphereLight(0xffe0b3,0x7a4a2b,0.95);scene.add(hemi);
-  var sunLight=new THREE.DirectionalLight(0xfff0d0,1.9);
-  sunLight.position.set(-60,80,-40);sunLight.castShadow=true;
-  sunLight.shadow.mapSize.set(2048,2048);
-  sunLight.shadow.camera.left=-95;sunLight.shadow.camera.right=95;
-  sunLight.shadow.camera.top=95;sunLight.shadow.camera.bottom=-95;
+  sunLight=new THREE.DirectionalLight(0xfff0d0,1.9);
+  sunLight.position.set(-45,62,-30);sunLight.castShadow=true;
+  sunLight.shadow.mapSize.set(1024,1024);
+  sunLight.shadow.camera.left=-58;sunLight.shadow.camera.right=58;
+  sunLight.shadow.camera.top=58;sunLight.shadow.camera.bottom=-58;
   sunLight.shadow.camera.far=260;sunLight.shadow.bias=-0.0006;
   scene.add(sunLight);scene.add(sunLight.target);
   var fill=new THREE.DirectionalLight(0xb26bff,0.35);fill.position.set(60,30,70);scene.add(fill);
@@ -326,7 +328,6 @@ function buildCrystals(){
       c.scale.y=h;c.position.set(BL.rand(-0.7,0.7),h*0.42,BL.rand(-0.7,0.7));
       c.rotation.z=BL.rand(-0.35,0.35);BL.outline(c,1.06);g.add(c);
     }
-    var pl=new THREE.PointLight(0xc04dff,1.1,9);pl.position.y=1.6;g.add(pl);
     g.position.set(p[0],0,p[1]);scene.add(g);
     BL.crystals.push({group:g,x:p[0],z:p[1],taken:false,id:i});
     BL.animProps.push({fn:function(t){g.rotation.y=t*0.4+i;}});
@@ -340,7 +341,6 @@ function chest(x,z,ry,rare){
   var lid=BL.box(1.9,0.42,1.15,bodyC,0,1.05,-0.1);lid.rotation.x=-0.12;g.add(lid);
   g.add(BL.box(1.96,0.16,1.2,trim,0,0.88,0));
   g.add(BL.box(0.34,0.44,0.14,0xffcf3f,0,0.85,0.62));
-  var glow=new THREE.PointLight(trim,0.9,7);glow.position.set(0,1.6,0.6);g.add(glow);
   g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);BL.addCollider(x,z,1.25);
   BL.G.chests.push({group:g,lid:lid,x:x,z:z,opened:false,rare:!!rare});
 }
@@ -368,4 +368,11 @@ function buildChestsAndBarrels(){
   barrel(0,-96,"explosive");barrel(-3,-96,"fire");
 }
 BL.spawnBarrelAt=barrel;
+BL.updateSun=function(){
+  if(!sunLight||!BL.G.player.pos)return;
+  var p=BL.G.player.pos;
+  var gx=Math.round(p.x/4)*4,gz=Math.round(p.z/4)*4;
+  sunLight.position.set(gx-45,62,gz-30);
+  sunLight.target.position.set(gx,0,gz);
+};
 })();

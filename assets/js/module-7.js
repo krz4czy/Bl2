@@ -90,7 +90,7 @@ BL.currentStep=function(){
 };
 BL.objectiveText=function(){
   var m=BL.currentMission(),s=BL.currentStep();
-  if(!m)return{name:"SANDBOX",obj:"Wolna gra: generator broni (G), łupy, bandyci wracają. Powodzenia!"};
+  if(!m)return{name:"ZLECENIA",obj:"Wolna gra: poluj na łupy, bandyci wracają. Powodzenia!"};
   var obj=s.obj;
   if(s.need){
     var cur=Math.min(s.need,(BL.G.counters[s.counter]||0)-stepBase);
@@ -126,7 +126,7 @@ function completeStep(){
     }
     BL.G.missionIdx++;BL.G.missionStep=0;
     if(BL.G.missionIdx>=BL.MISSIONS.length){
-      BL.toast("KONIEC KAMPANII!\nSandbox odblokowany — generuj bronie i poluj dalej.");
+      BL.toast("KONIEC KAMPANII!\nOd teraz: zlecenia z tablicy i polowanie na łupy.");
       makeBounty();
     }
   }else{
@@ -154,7 +154,7 @@ function pushBounty(k,round){
      onStart:function(){spawnPack(k.type,k.type==="badass"?1:k.need,k.x,k.z);if(k.type!=="badass")spawnPack("marauder",2,k.x+4,k.z-4);}}
   ]});
 }
-/* zapis/odtworzenie bieżącego zlecenia sandboxowego */
+/* zapis/odtworzenie bieżącego zlecenia */
 BL.currentBountyData=function(){
   var m=BL.currentMission();
   return (m&&m.bounty)?{name:m.name,k:m.bounty.k,round:m.bounty.round}:null;
@@ -199,6 +199,7 @@ BL.updateMarker=function(t){
   marker.userData.diamond.rotation.y=t*2.6;
   var pp=BL.G.player.pos;
   var d=Math.round(Math.hypot(pp.x-target.x,pp.z-target.z));
-  var el=BL.$("missionDist");if(el)el.textContent="◆ cel: "+d+" m";
+  var el=BL.$("missionDist");var txt="◆ cel: "+d+" m";
+  if(el&&el.textContent!==txt)el.textContent=txt;
 };
 })();

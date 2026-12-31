@@ -81,9 +81,11 @@ BL.dropLoot=function(kind,pos,data){
   var beam=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.16,7,8,1,true),
     new THREE.MeshBasicMaterial({color:color,transparent:true,opacity:0.55,side:THREE.DoubleSide,depthWrite:false}));
   beam.position.y=3.5;g.add(beam);
-  g.position.set(pos.x+BL.rand(-0.7,0.7),0.75,pos.z+BL.rand(-0.7,0.7));
+  g.position.set(pos.x+BL.rand(-0.5,0.5),0.45,pos.z+BL.rand(-0.5,0.5));
   BL.scene.add(g);
-  BL.G.loots.push({kind:kind,data:data,group:g,label:label,t:BL.rand(0,6),baseY:0.75});
+  var la=BL.rand(0,6.28),ls=BL.rand(0.8,2.4);
+  BL.G.loots.push({kind:kind,data:data,group:g,label:label,t:BL.rand(0,6),baseY:0.75,beam:beam,
+    vx:Math.cos(la)*ls,vz:Math.sin(la)*ls,vy:BL.rand(3.6,5.6),spin:BL.rand(3,7),settled:false});
 };
 BL.lootFountain=function(pos,level,luck,count){
   count=count||5;
@@ -91,10 +93,11 @@ BL.lootFountain=function(pos,level,luck,count){
     var a=i/count*Math.PI*2;
     var p=new THREE.Vector3(pos.x+Math.cos(a)*BL.rand(0.6,2.2),0,pos.z+Math.sin(a)*BL.rand(0.6,2.2));
     var roll=Math.random();
-    if(roll<0.42)BL.dropLoot("weapon",p,BL.generateWeapon({level:level,luck:luck||0}));
-    else if(roll<0.62)BL.dropLoot("money",p,BL.irand(20,90)*level);
-    else if(roll<0.74)BL.dropLoot("ammo",p,null);
-    else if(roll<0.84)BL.dropLoot("health",p,null);
+    /* skrzynia/boss zawsze wyrzuca co najmniej 2 bronie — reszta to miks łupów */
+    if(i<2||roll<0.3)BL.dropLoot("weapon",p,BL.generateWeapon({level:level,luck:luck||0}));
+    else if(roll<0.55)BL.dropLoot("money",p,BL.irand(20,90)*level);
+    else if(roll<0.7)BL.dropLoot("ammo",p,null);
+    else if(roll<0.82)BL.dropLoot("health",p,null);
     else if(roll<0.93)BL.dropLoot("eridium",p,BL.irand(1,4));
     else BL.dropLoot("grenade",p,null);
   }
@@ -104,7 +107,9 @@ BL.lootFountain=function(pos,level,luck,count){
 function humanoid(opts){
   var g=new THREE.Group();
   var skin=opts.skin||0xe8a87c,shirt=opts.shirt,pants=opts.pants||0x3a3a55;
-  var legL=BL.box(0.26,0.85,0.3,pants,-0.18,0.43,0),legR=BL.box(0.26,0.85,0.3,pants,0.18,0.43,0);
+  var legL=BL.box(0.26,0.85,0.3,pants,-0.18,0.84,0),legR=BL.box(0.26,0.85,0.3,pants,0.18,0.84,0);
+  legL.geometry.translate(0,-0.4,0);legR.geometry.translate(0,-0.4,0);
+  [legL,legR].forEach(function(leg){leg.add(BL.box(0.27,0.13,0.44,0x2a1a0e,0,-0.8,0.07));});
   var torso=BL.box(0.78,0.95,0.45,shirt,0,1.32,0);
   var armL=BL.box(0.22,0.85,0.26,shirt,-0.52,1.3,0),armR=BL.box(0.22,0.85,0.26,shirt,0.52,1.3,0);
   armL.geometry.translate(0,-0.32,0);armL.position.y=1.72;
@@ -162,7 +167,7 @@ BL.spawnNPCs=function(){
       g.add(aL,aR);
       g.add(BL.cyl(0.03,0.03,0.5,0x22222e,0.18,2.2,0,6));
       g.add(BL.sph(0.08,0xff4757,0.18,2.48,0));
-      g.userData.parts={armL:aL,armR:aR,head:body};
+      g.userData.parts={armL:aL,armR:aR,head:body,wheel:wheel};
     }else{
       g=humanoid(d);
     }
@@ -188,20 +193,25 @@ function buildSkag(scale,boss){
   var body=BL.box(1.25,0.72,0.66,bodyC,0,0.72,0);g.add(body);
   g.add(BL.box(1.1,0.3,0.6,belly,0,0.42,0));
   var head=BL.box(0.62,0.55,0.58,bodyC,0.85,0.85,0);g.add(head);
-  var jaw=BL.box(0.55,0.16,0.5,belly,0.95,0.55,0);g.add(jaw);
+  var jaw=BL.box(0.55,0.16,0.5,belly,0.72,0.58,0);jaw.geometry.translate(0.23,0,0);g.add(jaw);
   for(var i=0;i<5;i++){var tooth=BL.cone(0.045,0.2,0xffffff,0.78+i*0.13,0.68,0.2,5);tooth.rotation.x=Math.PI;g.add(tooth);
     var tooth2=BL.cone(0.045,0.2,0xffffff,0.78+i*0.13,0.68,-0.2,5);tooth2.rotation.x=Math.PI;g.add(tooth2);}
   [-0.17,0.17].forEach(function(ez){
     var eye=BL.sph(0.085,boss?0xff2438:0xffcf3f,1.12,0.98,ez);
     eye.material=BL.toon(boss?0xff2438:0xffcf3f,{emissive:boss?0xaa0011:0x997700});g.add(eye);
   });
-  [[-0.42,0.24],[0.42,0.24],[-0.42,-0.24],[0.42,-0.24]].forEach(function(p){
-    g.add(BL.box(0.2,0.62,0.2,bodyC,p[0],0.3,p[1]));
+  var legs=[];
+  [[0.42,0.24],[0.42,-0.24],[-0.42,0.24],[-0.42,-0.24]].forEach(function(p){
+    var leg=BL.box(0.2,0.62,0.2,bodyC,p[0],0.58,p[1]);
+    leg.geometry.translate(0,-0.27,0);
+    leg.add(BL.box(0.3,0.12,0.22,0x3a2415,0.05,-0.55,0));
+    g.add(leg);legs.push(leg);
   });
   for(var s=0;s<4;s++){var spike=BL.cone(0.13,0.5,boss?0xffcf3f:0x5a3a1e,0.35-s*0.32,1.25,0,6);spike.rotation.z=0.4;g.add(spike);}
-  var tail=BL.cyl(0.05,0.1,0.8,bodyC,-0.85,0.85,0,7);tail.rotation.z=1.1;g.add(tail);
+  var tail=BL.cyl(0.05,0.1,0.8,bodyC,-0.62,0.82,0,7);
+  tail.geometry.translate(0,0.34,0);tail.rotation.z=1.15;g.add(tail);
   g.scale.setScalar(scale);
-  g.userData.parts={head:head,jaw:jaw,body:body};
+  g.userData.parts={head:head,jaw:jaw,body:body,legs:legs,tail:tail};
   g.userData.headY=0.9*scale;
   return g;
 }
@@ -244,7 +254,9 @@ BL.spawnEnemy=function(type,x,z,level){
     melee:T.melee,range:T.range,scale:T.scale,state:"idle",t:BL.rand(0,6),
     atkCd:BL.rand(0.4,1.2),shootCd:BL.rand(1,2.4),dot:null,slagT:0,flashT:0,
     homeX:x,homeZ:z,wanderA:BL.rand(0,6.28),hpFg:hpFg,headY:g.userData.headY||1.6,dead:false,
-    strafeDir:Math.random()<0.5?-1:1,leapCd:BL.rand(2,4)};
+    strafeDir:Math.random()<0.5?-1:1,strafeT:BL.rand(1.2,2.6),leapCd:BL.rand(2,4),
+    velX:0,velZ:0,gait:BL.rand(0,6.28),phase:BL.rand(0,6.28),attackT:0,struck:false,
+    aimKick:0,displayFrac:1,leapT:0};
   g.traverse(function(o){if(o.isMesh)o.userData.enemy=e;});
   if(g.userData.parts&&g.userData.parts.head)g.userData.parts.head.traverse(function(o){o.userData.crit=true;});
   BL.G.enemies.push(e);
@@ -256,7 +268,8 @@ BL.updateEnemies=function(dt){
   for(var i=BL.G.enemies.length-1;i>=0;i--){
     var e=BL.G.enemies[i];
     if(e.dead)continue;
-    e.t+=dt;e.atkCd-=dt;e.shootCd-=dt;e.leapCd-=dt;
+    e.t+=dt;e.atkCd-=dt;e.shootCd-=dt;e.leapCd-=dt;e.strafeT-=dt;
+    e.aimKick=Math.max(0,e.aimKick-dt*5);
     if(e.slagT>0)e.slagT-=dt;
     if(e.dot){e.dot.t-=dt;e.dot.tick-=dt;
       if(e.dot.tick<=0){e.dot.tick=0.5;BL.damageEnemy(e,e.dot.dps*0.5,{element:e.dot.element,dot:true});}
@@ -264,72 +277,168 @@ BL.updateEnemies=function(dt){
       if(e.dead)continue;
     }
     if(e.flashT>0){e.flashT-=dt;if(e.flashT<=0)e.group.traverse(function(o){if(o.isMesh&&o.material&&o.material.emissive&&o.userData._em!=null)o.material.emissiveIntensity=o.userData._em;});}
-    var dx=pp.x-e.x,dz=pp.z-e.z,dist=Math.hypot(dx,dz);
+    var dx=pp.x-e.x,dz=pp.z-e.z,dist=Math.hypot(dx,dz)||0.001;
     var aggro=dist<42||e.hp<e.maxHp;
-    var moveX=0,moveZ=0,speed=e.speed;
+    /* prędkość docelowa — wróg do niej przyspiesza/hamuje, nie teleportuje się w ruch */
+    var wantX=0,wantZ=0,facePlayer=false;
     if(aggro&&!BL.G.dead){
-      e.state="chase";
-      var ang=Math.atan2(dx,dz);
+      e.state="chase";facePlayer=true;
+      var ux=dx/dist,uz=dz/dist;
       if(e.melee){
-        if(dist>e.range){moveX=Math.sin(ang);moveZ=Math.cos(ang);}
-        else if(e.atkCd<=0){
-          e.atkCd=e.type==="boss"?1.5:1.05;
-          if(e.group.userData.parts&&e.group.userData.parts.armR)e.group.userData.parts.armR.rotation.x=-2.4;
-          BL.damagePlayer(e.dmg*BL.rand(0.85,1.2),e.name);
-          BL.shake(0.35);
+        if(e.attackT>0){
+          /* zamach -> uderzenie -> powrót; obrażenia w momencie trafienia, da się odskoczyć */
+          e.attackT-=dt;
+          if(!e.struck&&e.attackT<=0.22){
+            e.struck=true;
+            e.velX+=ux*3.2;e.velZ+=uz*3.2; /* wypad do przodu */
+            if(dist<e.range+1.0){BL.damagePlayer(e.dmg*BL.rand(0.85,1.2),e.name);BL.shake(0.35);}
+          }
+        }else if(dist>e.range){
+          /* podejście z wężykiem, każdy wróg inaczej — koniec jazdy po szynach */
+          var weave=Math.sin(e.t*2.3+e.phase)*(e.type==="boss"?0.12:0.38);
+          var wx=ux-uz*weave,wz=uz+ux*weave,wl=Math.hypot(wx,wz)||1;
+          var rush=e.type==="psycho"||e.type==="badass"?1+Math.sin(e.t*3.1+e.phase)*0.14:1;
+          wantX=wx/wl*e.speed*rush;wantZ=wz/wl*e.speed*rush;
+        }else if(e.atkCd<=0){
+          e.atkCd=e.type==="boss"?1.6:1.15;
+          e.attackT=0.58;e.struck=false;
+        }else{
+          /* krążenie wokół gracza między atakami */
+          wantX=-uz*e.strafeDir*e.speed*0.32;wantZ=ux*e.strafeDir*e.speed*0.32;
+          if(e.strafeT<=0){e.strafeT=BL.rand(1.4,3);e.strafeDir*=-1;}
         }
-        if((e.type==="skag"||e.type==="boss")&&dist>5&&dist<13&&e.leapCd<=0){
-          e.leapCd=BL.rand(2.6,4.2);e.leapT=0.42;e.leapDx=dx/dist;e.leapDz=dz/dist;
+        if((e.type==="skag"||e.type==="boss")&&dist>5&&dist<13&&e.leapCd<=0&&e.attackT<=0){
+          e.leapCd=BL.rand(2.6,4.2);e.leapT=0.42;e.leapDx=ux;e.leapDz=uz;
           if(e.type==="boss")BL.Audio.tone(80,0.5,"sawtooth",0.3,-40);
         }
       }else{
         var want=17;
-        if(dist>want+3){moveX=Math.sin(ang);moveZ=Math.cos(ang);}
-        else if(dist<want-5){moveX=-Math.sin(ang);moveZ=-Math.cos(ang);}
-        else{moveX=Math.cos(ang)*e.strafeDir;moveZ=-Math.sin(ang)*e.strafeDir;speed*=0.55;
-          if(Math.random()<dt*0.25)e.strafeDir*=-1;}
+        if(dist>want+3){wantX=ux*e.speed;wantZ=uz*e.speed;}
+        else if(dist<want-5){wantX=-ux*e.speed*0.85;wantZ=-uz*e.speed*0.85;}
+        else{
+          wantX=-uz*e.strafeDir*e.speed*0.55;wantZ=ux*e.strafeDir*e.speed*0.55;
+          if(e.strafeT<=0){e.strafeT=BL.rand(1.6,3.2);e.strafeDir*=-1;}
+        }
         if(dist<34&&e.shootCd<=0){
           e.shootCd=BL.rand(1.3,2.3);
           BL.enemyShoot(e);
         }
       }
-      e.group.rotation.y=e.type==="skag"||e.type==="boss"?Math.atan2(dx,dz)-Math.PI/2:Math.atan2(dx,dz);
     }else{
-      e.wanderA+=BL.rand(-1,1)*dt*0.7;
-      moveX=Math.sin(e.wanderA)*0.35;moveZ=Math.cos(e.wanderA)*0.35;speed*=0.4;
-      if(Math.hypot(e.x-e.homeX,e.z-e.homeZ)>14){e.wanderA=Math.atan2(e.homeX-e.x,e.homeZ-e.z);}
-      e.group.rotation.y=e.type==="skag"?e.wanderA-Math.PI/2:e.wanderA;
+      /* spokojne wałęsanie: kurs zmienia się falą, nie losowym szarpaniem */
+      e.wanderA+=Math.sin(e.t*0.55+e.phase)*dt*0.9;
+      if(Math.hypot(e.x-e.homeX,e.z-e.homeZ)>14)
+        e.wanderA=BL.dampAngle(e.wanderA,Math.atan2(e.homeX-e.x,e.homeZ-e.z),1.6,dt);
+      var idleSpeed=e.speed*0.34*(0.65+0.35*Math.sin(e.t*0.4+e.phase*2));
+      wantX=Math.sin(e.wanderA)*idleSpeed;wantZ=Math.cos(e.wanderA)*idleSpeed;
+    }
+    /* separacja: wrogowie nie wchodzą w siebie */
+    for(var j=0;j<BL.G.enemies.length;j++){
+      var o=BL.G.enemies[j];if(o===e||o.dead)continue;
+      var sx=e.x-o.x,sz=e.z-o.z,sd=Math.hypot(sx,sz),minS=1.5*Math.max(e.scale,o.scale);
+      if(sd>0.01&&sd<minS){wantX+=sx/sd*(minS-sd)*2.4;wantZ+=sz/sd*(minS-sd)*2.4;}
+    }
+    /* omijanie przeszkód: skręt w bok, gdy coś stoi na drodze */
+    var wl2=Math.hypot(wantX,wantZ);
+    if(wl2>0.4){
+      for(var c2=0;c2<BL.G.colliders.length;c2++){
+        var col2=BL.G.colliders[c2];
+        var ax=e.x+wantX/wl2*1.7-col2.x,az=e.z+wantZ/wl2*1.7-col2.z;
+        var ad=Math.hypot(ax,az);
+        if(ad<col2.r+0.7&&ad>0.01){
+          var side=(wantX*az-wantZ*ax)>0?1:-1;
+          wantX+=-wantZ/wl2*side*e.speed*0.8;
+          wantZ+=wantX/wl2*side*e.speed*0.8;
+        }
+      }
     }
     if(e.leapT>0){
-      e.leapT-=dt;moveX=e.leapDx*2.6;moveZ=e.leapDz*2.6;
-      e.group.position.y=Math.sin((0.42-e.leapT)/0.42*Math.PI)*1.5*e.scale;
+      e.leapT-=dt;
+      e.velX=BL.damp(e.velX,e.leapDx*e.speed*2.6,10,dt);
+      e.velZ=BL.damp(e.velZ,e.leapDz*e.speed*2.6,10,dt);
+      e.group.position.y=Math.sin(Math.max(0,(0.42-e.leapT)/0.42)*Math.PI)*1.5*e.scale;
       if(e.leapT<=0){e.group.position.y=0;
         if(e.type==="boss"&&dist<6){BL.damagePlayer(e.dmg*0.8,e.name);BL.shake(0.8);BL.spawnParticles(new THREE.Vector3(e.x,0.4,e.z),0xd97c3e,26,8,0.8,0.14);}
       }
+    }else{
+      var accel=e.melee?5.2:3.8;
+      if(!aggro)accel=2.2;
+      e.velX=BL.damp(e.velX,wantX,accel,dt);
+      e.velZ=BL.damp(e.velZ,wantZ,accel,dt);
     }
-    e.x+=moveX*speed*dt;e.z+=moveZ*speed*dt;
-    // kolizje z propsami (miękko)
+    e.x+=e.velX*dt;e.z+=e.velZ*dt;
+    // kolizje z propsami: wypchnij i ślizgaj wzdłuż przeszkody
     for(var c=0;c<BL.G.colliders.length;c++){
       var col=BL.G.colliders[c],cdx=e.x-col.x,cdz=e.z-col.z,cd=Math.hypot(cdx,cdz),min=col.r+0.55*e.scale;
-      if(cd>0.001&&cd<min){e.x=col.x+cdx/cd*min;e.z=col.z+cdz/cd*min;}
+      if(cd>0.001&&cd<min){
+        var nx=cdx/cd,nz=cdz/cd;
+        e.x=col.x+nx*min;e.z=col.z+nz*min;
+        var into=e.velX*nx+e.velZ*nz;
+        if(into<0){e.velX-=into*nx;e.velZ-=into*nz;}
+      }
     }
     e.x=BL.clamp(e.x,-115,115);e.z=BL.clamp(e.z,-135,80);
     e.group.position.x=e.x;e.group.position.z=e.z;
-    // animacja
-    var moving=Math.abs(moveX)+Math.abs(moveZ)>0.05;
+    /* obrót z ograniczoną prędkością kątową — w stronę ruchu albo gracza */
+    var actualSpeed=Math.hypot(e.velX,e.velZ);
+    var targetYaw;
+    if(facePlayer&&(e.attackT>0||actualSpeed<1.2||!e.melee))targetYaw=Math.atan2(dx,dz);
+    else if(actualSpeed>0.35)targetYaw=Math.atan2(e.velX,e.velZ);
+    else targetYaw=e.wanderA;
+    if(e.type==="skag"||e.type==="boss")targetYaw-=Math.PI/2;
+    e.group.rotation.y=BL.dampAngle(e.group.rotation.y,targetYaw,e.melee?6.5:4.5,dt);
+
+    /* ---------- animacja od faktycznej prędkości ---------- */
+    e.gait+=dt*actualSpeed*2.35/Math.max(0.7,e.scale);
+    var speedFrac=BL.clamp(actualSpeed/Math.max(1,e.speed),0,1.25);
     var parts=e.group.userData.parts||{};
+    var atk=e.attackT>0?1-e.attackT/0.58:0; /* 0..1 postęp ataku */
+    var atkSwing=atk<0.45?-(atk/0.45):-1+((atk-0.45)/0.55)*1.55; /* zamach w tył, potem cięcie w dół */
     if(e.type==="skag"||e.type==="boss"){
-      if(e.leapT<=0)e.group.position.y=moving?Math.abs(Math.sin(e.t*9))*0.14*e.scale:Math.sin(e.t*2)*0.03;
-      if(parts.jaw)parts.jaw.rotation.z=moving?-0.25+Math.sin(e.t*7)*0.18:-0.08;
+      if(e.leapT<=0)
+        e.group.position.y=speedFrac>0.08?Math.abs(Math.sin(e.gait))*0.13*e.scale*speedFrac:Math.sin(e.t*2+e.phase)*0.025;
+      if(parts.legs){
+        var gallop=Math.sin(e.gait)*0.85*speedFrac;
+        parts.legs[0].rotation.z=gallop;parts.legs[1].rotation.z=gallop*0.92;
+        parts.legs[2].rotation.z=-gallop;parts.legs[3].rotation.z=-gallop*0.92;
+      }
+      if(parts.body)parts.body.position.y=0.72+Math.sin(e.gait*2)*0.035*speedFrac;
+      if(parts.head){
+        parts.head.position.y=0.85+Math.sin(e.gait*2+0.7)*0.05*speedFrac-(e.attackT>0?Math.sin(atk*Math.PI)*0.16:0);
+        parts.head.position.x=0.85+(e.attackT>0?Math.sin(atk*Math.PI)*0.3:0);
+      }
+      if(parts.jaw)parts.jaw.rotation.z=e.attackT>0?-Math.sin(atk*Math.PI)*0.75:(-0.1-Math.max(0,Math.sin(e.t*2.6+e.phase))*0.22*speedFrac);
+      if(parts.tail){parts.tail.rotation.x=Math.sin(e.t*3.4+e.phase)*0.45;parts.tail.rotation.z=1.15+Math.sin(e.gait)*0.14*speedFrac;}
     }else{
-      var swing=moving?Math.sin(e.t*(e.melee?11:8))*0.75:Math.sin(e.t*2)*0.06;
+      var swing=Math.sin(e.gait)*0.8*speedFrac;
+      var idle=Math.sin(e.t*1.8+e.phase)*0.05;
       if(parts.legL){parts.legL.rotation.x=swing;parts.legR.rotation.x=-swing;}
-      if(parts.armL&&e.melee)parts.armL.rotation.x=-swing;
-      if(parts.armR&&e.melee&&e.atkCd>0.25)parts.armR.rotation.x=swing-0.6;
-      e.group.position.y=moving?Math.abs(Math.sin(e.t*9))*0.07:0;
+      if(parts.torso){
+        parts.torso.rotation.x=BL.damp(parts.torso.rotation.x,0.06+speedFrac*0.17+(e.attackT>0?Math.sin(atk*Math.PI)*0.22:0),8,dt);
+        parts.torso.rotation.y=Math.sin(e.gait)*0.1*speedFrac;
+        parts.torso.position.y=1.32+Math.abs(Math.cos(e.gait))*0.045*speedFrac;
+      }
+      if(parts.head){
+        parts.head.rotation.y=-Math.sin(e.gait)*0.07*speedFrac+Math.sin(e.t*0.9+e.phase)*0.08;
+        parts.head.rotation.z=Math.sin(e.t*1.3+e.phase)*(e.melee?0.09:0.03);
+        parts.head.position.y=2.12+Math.abs(Math.cos(e.gait))*0.04*speedFrac;
+      }
+      if(e.melee){
+        if(parts.armL)parts.armL.rotation.x=BL.damp(parts.armL.rotation.x,-swing-0.25+idle,10,dt);
+        if(parts.armR){
+          var armTarget=e.attackT>0?atkSwing*1.9-0.5:swing-0.85+Math.sin(e.t*2.7+e.phase)*0.16;
+          parts.armR.rotation.x=BL.damp(parts.armR.rotation.x,armTarget,e.attackT>0?16:9,dt);
+          parts.armR.rotation.z=e.attackT>0?Math.sin(atk*Math.PI)*0.5:0.12;
+        }
+      }else{
+        if(parts.armR)parts.armR.rotation.x=BL.damp(parts.armR.rotation.x,-1.25+e.aimKick*0.35,12,dt);
+        if(parts.armL)parts.armL.rotation.x=BL.damp(parts.armL.rotation.x,-1.05+e.aimKick*0.2,12,dt);
+      }
+      if(e.leapT<=0)e.group.position.y=Math.abs(Math.sin(e.gait))*0.065*speedFrac;
     }
-    var frac=Math.max(0,e.hp/e.maxHp);
-    e.hpFg.scale.x=1.42*frac;
+    /* pasek HP spływa płynnie */
+    e.displayFrac=BL.damp(e.displayFrac,Math.max(0,e.hp/e.maxHp),7,dt);
+    e.hpFg.scale.x=1.42*e.displayFrac;
     e.hpFg.material.color.setHex(e.slagT>0?0xe04dff:(e.type==="boss"?0xff2438:0xff4757));
   }
 };
@@ -338,13 +447,27 @@ BL.updateNPCs=function(dt){
   BL.G.npcs.forEach(function(n){
     n.t+=dt;
     var parts=n.group.userData.parts||{};
-    if(parts.armL)parts.armL.rotation.x=Math.sin(n.t*1.7)*0.28;
-    if(parts.armR)parts.armR.rotation.x=-Math.sin(n.t*1.7)*0.28;
-    n.group.position.y=Math.abs(Math.sin(n.t*2.2))*0.045;
-    n.excl.position.y=3.65+Math.sin(n.t*3.4)*0.13;
+    var gesture=Math.max(0,Math.sin(n.t*0.45+n.x))*Math.sin(n.t*2.1)*0.5;
+    if(parts.armL)parts.armL.rotation.x=Math.sin(n.t*1.6)*0.22;
+    if(parts.armR)parts.armR.rotation.x=-Math.sin(n.t*1.6)*0.22-gesture;
+    if(parts.torso){
+      parts.torso.position.y=1.32+Math.sin(n.t*1.9)*0.018; /* oddech */
+      parts.torso.rotation.y=Math.sin(n.t*0.6+n.z)*0.07;
+    }
+    if(parts.head&&n.id!=="clank"){
+      parts.head.rotation.y=Math.sin(n.t*0.7+n.x)*0.22;
+      parts.head.rotation.z=Math.sin(n.t*1.1)*0.035;
+    }
+    if(parts.wheel)parts.wheel.rotation.x+=dt*1.4;
+    n.group.position.y=n.id==="clank"
+      ?Math.abs(Math.sin(n.t*2.6))*0.05
+      :Math.sin(n.t*1.9)*0.012;
+    n.group.rotation.z=n.id==="clank"?Math.sin(n.t*2.6)*0.03:0;
+    n.excl.position.y=3.65+Math.sin(n.t*3.2)*0.12;
+    n.excl.material.rotation=Math.sin(n.t*2.4)*0.16;
     var dx=pp.x-n.x,dz=pp.z-n.z;
-    if(dx*dx+dz*dz<64)n.group.rotation.y=Math.atan2(dx,dz);
-    else n.group.rotation.y=n.baseRy+Math.sin(n.t*0.5)*0.4;
+    var targetRy=(dx*dx+dz*dz<64)?Math.atan2(dx,dz):n.baseRy+Math.sin(n.t*0.45)*0.4;
+    n.group.rotation.y=BL.dampAngle(n.group.rotation.y,targetRy,3.6,dt);
   });
 };
 })();
