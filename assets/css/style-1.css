@@ -119,8 +119,16 @@ button{font-family:inherit;cursor:pointer}
 .classCard b{display:block;color:#ffcf3f;font-size:17px;margin-bottom:5px}
 .classCard span{font-family:Arial,sans-serif;font-size:13px;line-height:1.35}
 .classCard.selected{outline:4px solid #ffcf3f;background:rgba(90,55,0,.9)}
+#saveIndicator{font-family:Arial,sans-serif;font-size:11px;font-weight:bold;color:#9be7ff;text-shadow:1px 1px 0 #000;margin-top:4px;min-height:14px}
+#saveInfo{font-family:Arial,sans-serif;font-weight:bold;font-size:15px;line-height:1.5;text-shadow:1px 1px 0 #000;background:rgba(0,0,0,.55);border:3px solid #ffcf3f;padding:10px 14px;margin:12px auto;max-width:560px;transform:rotate(-.5deg)}
+#saveInfo small{color:#9be7ff}
+.startBtns{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;align-items:center}
+#btnContinue{background:#7dff6a;color:#111;border:5px solid #111;font-family:inherit;font-size:clamp(24px,6vw,36px);padding:14px 44px;transform:rotate(1deg);box-shadow:7px 7px 0 #000;letter-spacing:2px}
+#btnContinue:active{transform:scale(.96) rotate(1deg)}
 #btnStart{background:#e8432d;color:#fff;border:5px solid #111;font-size:clamp(24px,6vw,36px);padding:14px 58px;transform:rotate(-1.5deg);box-shadow:7px 7px 0 #000;letter-spacing:2px}
 #btnStart:active{transform:scale(.96) rotate(-1.5deg)}
+#btnStart.confirmDanger{background:#111;color:#ff4757;outline:4px solid #ff4757;font-size:clamp(17px,4.5vw,24px)}
+#btnDeleteSave{margin-top:14px;background:rgba(0,0,0,.55);color:#ff8a8a;border:3px solid #111;font-family:Arial,sans-serif;font-weight:bold;font-size:13px;padding:9px 16px;min-height:42px}
 .controlsHelp,.iosHelp{font-family:Arial,sans-serif;font-size:13px;line-height:1.5;text-shadow:1px 1px 0 #000;margin-top:14px;background:rgba(0,0,0,.45);border:3px solid #111;padding:9px 12px}
 .iosHelp{color:#9be7ff}
 /* panels */

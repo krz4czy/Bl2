@@ -31,6 +31,7 @@
     <div class="cur money">$ <span id="money">0</span></div>
     <div class="cur eridium">◆ <span id="eridium">0</span></div>
     <div class="cur lvl">POZ. <span id="plevel">1</span></div>
+    <div id="saveIndicator"></div>
   </div>
   <div id="bossBar" class="hidden"><div id="bossName">BOSS</div><div class="barOuter"><div id="bossFill"></div></div></div>
   <div id="crosshair"><span class="ch t"></span><span class="ch b"></span><span class="ch l"></span><span class="ch r"></span><span id="hitmark">✕</span></div>
@@ -85,7 +86,12 @@
       <button class="classCard" data-cls="siren"><b>SYRENA</b><span>Nova żywiołów<br>+ szybkość</span></button>
       <button class="classCard" data-cls="gunzerker"><b>GUNZERKER</b><span>Szał ognia<br>+ zdrowie</span></button>
     </div>
-    <button id="btnStart">▶ GRAJ</button>
+    <div id="saveInfo" class="hidden"></div>
+    <div class="startBtns">
+      <button id="btnContinue" class="hidden">▶ KONTYNUUJ</button>
+      <button id="btnStart">▶ GRAJ</button>
+    </div>
+    <button id="btnDeleteSave" class="hidden">🗑 USUŃ ZAPIS</button>
     <div class="controlsHelp">
       <b>iPhone:</b> lewy joystick = ruch (pełne wychylenie = sprint), przeciągaj ekran = kamera, OGIEŃ / ADS / SKOK / E po prawej.<br>
       <b>Komputer:</b> WASD, mysz, LPM ogień, PPM ADS, Shift sprint, Spacja skok, R przeładowanie, E interakcja, Q granat, F umiejętność, 1–4 broń, I plecak, G generator.
@@ -121,5 +127,6 @@
 <script src="assets/js/module-8.js"></script>
 <script src="assets/js/module-9.js"></script>
 <script src="assets/js/module-10.js"></script>
+<script src="assets/js/module-11.js"></script>
 </body>
 </html>

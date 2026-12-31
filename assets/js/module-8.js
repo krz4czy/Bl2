@@ -330,11 +330,23 @@ BL.openPause=function(){
     body.appendChild(BL.el("div","npcLine",
       "<b>Sterowanie iPhone:</b> joystick = ruch (pełne wychylenie = sprint), przeciągaj ekran = kamera, OGIEŃ/ADS/SKOK/E/R/⇄/GRANAT/SKILL po prawej.<br><br>"+
       "<b>Komputer:</b> WASD, mysz, LPM ogień, PPM ADS, Shift sprint, Spacja skok, R przeładowanie, E interakcja, Q granat, F umiejętność, 1–4 broń, I plecak, G generator, Esc pauza.<br><br>"+
-      "<b>Cel:</b> wykonuj misje (żółty diament), zbieraj łupy i eridium, kupuj u Marcela, generuj bronie w sandboxie i zabij Gryzaka."));
+      "<b>Cel:</b> wykonuj misje (żółty diament), zbieraj łupy i eridium, kupuj u Marcela, generuj bronie w sandboxie i zabij Gryzaka.<br><br>"+
+      "<b>💾 Zapis:</b> postęp (poziom, kasa, broń, plecak, misje) zapisuje się automatycznie co kilka sekund na tym urządzeniu. Po zamknięciu gry użyj KONTYNUUJ na ekranie startowym."));
     var row=BL.el("div","btnRow");body.appendChild(row);
     row.appendChild(btn("▶ GRAJ DALEJ","green",function(){BL.closePanel();}));
     row.appendChild(btn("🎒 PLECAK","",function(){BL.openInventory();}));
     row.appendChild(btn("⚙ GENERATOR","purple",function(){BL.openGenerator();}));
+    row.appendChild(btn("💾 ZAPISZ TERAZ","",function(){
+      if(BL.saveGame&&BL.saveGame())BL.toast("💾 ZAPISANO!");
+      else BL.toast("NIE UDAŁO SIĘ ZAPISAĆ");
+    }));
+    var armed=false;
+    var delBtn=btn("🗑 USUŃ ZAPIS I ZACZNIJ OD NOWA","red",function(){
+      if(!armed){armed=true;delBtn.textContent="⚠ NA PEWNO? KLIKNIJ JESZCZE RAZ";return;}
+      BL.clearSave();
+      location.reload();
+    });
+    row.appendChild(delBtn);
   });
 };
 })();

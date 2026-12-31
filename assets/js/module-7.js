@@ -81,6 +81,8 @@ function spawnPack(type,n,cx,cz){
 BL.spawnPack=spawnPack;
 
 var stepBase=0,bountyRound=0;
+BL.getStepBase=function(){return stepBase;};
+BL.setStepBase=function(v){stepBase=v;};
 BL.currentMission=function(){return BL.MISSIONS[BL.G.missionIdx]||null;};
 BL.currentStep=function(){
   var m=BL.currentMission();if(!m)return null;
@@ -132,6 +134,7 @@ function completeStep(){
   }
   BL.updateHUD();
   BL.startMissionStep();
+  if(BL.autosave)BL.autosave();
 }
 function makeBounty(){
   bountyRound++;
@@ -141,11 +144,27 @@ function makeBounty(){
     {name:"ZLECENIE: BADASS",type:"badass",counter:"banditKills",need:1,x:18,z:-78}
   ];
   var k=BL.pick(kinds);
-  BL.MISSIONS.push({name:k.name+" #"+bountyRound,reward:{money:400+bountyRound*250,eridium:3,xp:200+bountyRound*60},steps:[
+  pushBounty(k,bountyRound);
+}
+function pushBounty(k,round){
+  BL.MISSIONS.push({name:k.name+" #"+round,bounty:{k:k,round:round},
+    reward:{money:400+round*250,eridium:3,xp:200+round*60},steps:[
     {obj:"Wykonaj zlecenie z tablicy w Pyłowie",type:"kill",counter:k.counter,need:k.need,
      target:function(){return V3(k.x,k.z);},
      onStart:function(){spawnPack(k.type,k.type==="badass"?1:k.need,k.x,k.z);if(k.type!=="badass")spawnPack("marauder",2,k.x+4,k.z-4);}}
   ]});
+}
+/* zapis/odtworzenie bieżącego zlecenia sandboxowego */
+BL.currentBountyData=function(){
+  var m=BL.currentMission();
+  return (m&&m.bounty)?{name:m.name,k:m.bounty.k,round:m.bounty.round}:null;
+};
+BL.restoreBountyMission=function(data){
+  if(!data||!data.k)return;
+  bountyRound=Math.max(bountyRound,data.round||1);
+  /* kampania ma 4 misje; zlecenie dokładamy na końcu listy */
+  while(BL.MISSIONS.length>4)BL.MISSIONS.pop();
+  pushBounty(data.k,data.round||1);
 }
 BL.missionEvent=function(type,data){
   var s=BL.currentStep();if(!s)return;
