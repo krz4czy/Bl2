@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#f7b731">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pandorium">
+<link rel="manifest" href="assets/manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icons/apple-touch-icon.png">
+<title>PANDORIUM — Vault Hunt</title>
+<link rel="stylesheet" href="assets/css/style-1.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="vignette"></div>
+<div id="dmgFlash"></div>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div id="compass"><div id="compassStrip"></div><div id="compassNeedle">▼</div></div>
+  <div id="missionBox">
+    <div id="missionName">MISJA</div>
+    <div id="missionObj">—</div>
+    <div id="missionDist"></div>
+  </div>
+  <div id="wallet">
+    <div class="cur money">$ <span id="money">0</span></div>
+    <div class="cur eridium">◆ <span id="eridium">0</span></div>
+    <div class="cur lvl">POZ. <span id="plevel">1</span></div>
+  </div>
+  <div id="bossBar" class="hidden"><div id="bossName">BOSS</div><div class="barOuter"><div id="bossFill"></div></div></div>
+  <div id="crosshair"><span class="ch t"></span><span class="ch b"></span><span class="ch l"></span><span class="ch r"></span><span id="hitmark">✕</span></div>
+  <div id="interactPrompt" class="hidden"></div>
+  <div id="toast"></div>
+  <div id="subtitle"></div>
+  <div id="dmgLayer"></div>
+
+  <div id="vitals">
+    <div id="shieldRow"><span class="vlabel">TARCZA</span><div class="barOuter shield"><div id="shieldFill"></div></div><span id="shieldNum">0</span></div>
+    <div id="hpRow"><span class="vlabel">ZDROWIE</span><div class="barOuter hp"><div id="hpFill"></div></div><span id="hpNum">0</span></div>
+    <div id="xpRow"><span class="vlabel">XP</span><div class="barOuter xp"><div id="xpFill"></div></div><span id="xpNum"></span></div>
+    <div id="skillRow"><span id="skillIcon">⬢</span><span id="skillText">WIEŻYCZKA GOTOWA</span></div>
+  </div>
+
+  <div id="weaponHud">
+    <div id="weaponName">—</div>
+    <div id="weaponMeta">—</div>
+    <div id="ammoBig"><span id="magAmmo">0</span><span id="reserveAmmo">/ 0</span></div>
+    <div id="slots"></div>
+    <div id="grenades">💣 <span id="grenadeCount">3</span></div>
+  </div>
+
+  <!-- touch controls -->
+  <div id="touchUI">
+    <div id="joyBase"><div id="joyKnob"></div></div>
+    <button class="tbtn" id="btnFire" aria-label="Ogień">OGIEŃ</button>
+    <button class="tbtn small" id="btnAds" aria-label="Celowanie">ADS</button>
+    <button class="tbtn small" id="btnJump" aria-label="Skok">SKOK</button>
+    <button class="tbtn small" id="btnReload" aria-label="Przeładowanie">R</button>
+    <button class="tbtn small" id="btnInteract" aria-label="Interakcja">E</button>
+    <button class="tbtn small" id="btnSwap" aria-label="Zmiana broni">⇄</button>
+    <button class="tbtn small" id="btnGrenade" aria-label="Granat">GRANAT</button>
+    <button class="tbtn small" id="btnSkill" aria-label="Umiejętność">SKILL</button>
+  </div>
+  <div id="topBtns">
+    <button class="topbtn" id="btnInv">🎒 PLECAK</button>
+    <button class="topbtn" id="btnGen">⚙ GENERATOR</button>
+    <button class="topbtn" id="btnPause">☰</button>
+  </div>
+</div>
+
+<!-- START -->
+<div id="startScreen">
+  <div class="splash">
+    <div class="splashTag">LOOT • SHOOT • REPEAT</div>
+    <h1>PANDORIUM</h1>
+    <div class="splashSub">VAULT HUNT</div>
+    <p class="splashDesc">Komiksowa strzelanka-looter w klimacie Borderlands 2: misje, NPC, bandyci, skagi, skrzynie, waluta, eridium i sandboxowy generator broni z milionem kombinacji części.</p>
+    <div class="classRow" id="classRow">
+      <button class="classCard selected" data-cls="commando"><b>KOMANDOS</b><span>Wieżyczka bojowa<br>+ tarcza</span></button>
+      <button class="classCard" data-cls="siren"><b>SYRENA</b><span>Nova żywiołów<br>+ szybkość</span></button>
+      <button class="classCard" data-cls="gunzerker"><b>GUNZERKER</b><span>Szał ognia<br>+ zdrowie</span></button>
+    </div>
+    <button id="btnStart">▶ GRAJ</button>
+    <div class="controlsHelp">
+      <b>iPhone:</b> lewy joystick = ruch (pełne wychylenie = sprint), przeciągaj ekran = kamera, OGIEŃ / ADS / SKOK / E po prawej.<br>
+      <b>Komputer:</b> WASD, mysz, LPM ogień, PPM ADS, Shift sprint, Spacja skok, R przeładowanie, E interakcja, Q granat, F umiejętność, 1–4 broń, I plecak, G generator.
+    </div>
+    <div class="iosHelp">Na iPhonie: Safari → Udostępnij → „Dodaj do ekranu początkowego”, a gra odpali się jak aplikacja na cały ekran.</div>
+  </div>
+</div>
+
+<!-- PANELS -->
+<div id="panelWrap" class="hidden">
+  <div id="panel">
+    <div id="panelHead"><span id="panelTitle">PANEL</span><button id="panelClose">✕</button></div>
+    <div id="panelBody"></div>
+  </div>
+</div>
+
+<div id="deathScreen" class="hidden">
+  <h2>ZGINĄŁEŚ, VAULT HUNTERZE</h2>
+  <p id="deathText">Hyperion pobrał opłatę za rekonstrukcję.</p>
+  <button id="btnRespawn">ODRODŹ SIĘ</button>
+</div>
+
+<div id="rotateHint" class="hidden">↻ Obróć telefon poziomo — gra najlepiej działa w poziomie. Możesz też grać w pionie.</div>
+<div id="errBox" class="hidden"></div>
+
+<script src="assets/js/module-1.js"></script>
+<script src="assets/js/module-2.js"></script>
+<script src="assets/js/module-3.js"></script>
+<script src="assets/js/module-4.js"></script>
+<script src="assets/js/module-5.js"></script>
+<script src="assets/js/module-6.js"></script>
+<script src="assets/js/module-7.js"></script>
+<script src="assets/js/module-8.js"></script>
+<script src="assets/js/module-9.js"></script>
+<script src="assets/js/module-10.js"></script>
+</body>
+</html>
